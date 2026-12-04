@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { RoleShell, Card, Stat, Row } from "@/components/role-shell";
 import { BroadcastAlertDialog } from "@/components/app-dialogs";
 import { IraqEnvMap } from "@/components/iraq-env-map";
+import { BIRTHS, DEATH_CAUSES, TOTAL_DEATHS } from "@/lib/vital-stats";
 import { store, useStore, type EnvReport } from "@/lib/app-store";
 import {
   SEED_HOTSPOTS, HAZARD_META, SEVERITY_META, hotspotsByGovernorate,
@@ -31,6 +32,7 @@ export const Route = createFileRoute("/ministry")({
 const TABS = [
   { id: "national", label: "المؤشرات الوطنية", icon: BarChart3 },
   { id: "envmap", label: "الترصد البيئي", icon: Leaf },
+  { id: "vital", label: "الوفيات والولادات", icon: Activity },
   { id: "epidemic", label: "الترصد الوبائي", icon: ShieldAlert },
   { id: "vaccines", label: "التطعيمات", icon: Syringe },
   { id: "facilities", label: "المنشآت", icon: Building2 },
@@ -87,6 +89,7 @@ function MinistryDashboard() {
         </>
       )}
       {tab === "envmap" && <EnvSurveillance />}
+      {tab === "vital" && <VitalStats />}
       {tab === "epidemic" && (
         <Card>
           <Row title="إنفلونزا موسمية" meta="3,210 حالة هذا الأسبوع" status="ارتفاع" statusTone="warn" />
@@ -329,6 +332,46 @@ function EnvSurveillance() {
           </div>
         </Card>
       </div>
+    </div>
+  );
+}
+
+function VitalStats() {
+  const male = BIRTHS.reduce((a, b) => a + b.male, 0);
+  const female = BIRTHS.reduce((a, b) => a + b.female, 0);
+  const total = male + female;
+  const f = (n: number) => n.toLocaleString("en");
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 md:grid-cols-4">
+        <Stat icon={Users} label="الولادات هذا العام" value={f(total)} />
+        <Stat icon={Users} label="ذكور" value={`${f(male)} (${Math.round(male / total * 100)}%)`} />
+        <Stat icon={Users} label="إناث" value={`${f(female)} (${Math.round(female / total * 100)}%)`} />
+        <Stat icon={Activity} label="الوفيات هذا العام" value={f(TOTAL_DEATHS)} tone="danger" />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <div className="mb-3 text-sm font-semibold">أسباب الوفاة</div>
+          {DEATH_CAUSES.map(([c, p]) => (
+            <div key={c} className="mb-2">
+              <div className="flex justify-between text-[12px]"><span>{c}</span><span className="text-muted-foreground">{f(Math.round(TOTAL_DEATHS * p / 100))} ({p}%)</span></div>
+              <div className="mt-1 h-2 rounded-full bg-muted"><div className="h-2 rounded-full bg-destructive" style={{ width: `${p * 3}%` }} /></div>
+            </div>
+          ))}
+        </Card>
+        <Card>
+          <div className="mb-3 text-sm font-semibold">الولادات حسب المحافظة والجنس</div>
+          <div className="max-h-[420px] overflow-y-auto">
+            <table className="w-full text-right text-[12px]">
+              <thead className="text-muted-foreground"><tr><th className="py-1">المحافظة</th><th>ذكور</th><th>إناث</th><th>المجموع</th></tr></thead>
+              <tbody>{BIRTHS.map((b) => (
+                <tr key={b.province} className="border-t border-border"><td className="py-1.5">{b.province}</td><td>{f(b.male)}</td><td>{f(b.female)}</td><td className="font-medium">{f(b.male + b.female)}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </Card>
+      </div>
+      <div className="text-[11px] text-muted-foreground">أرقام تجريبية لأغراض العرض وليست إحصاءات رسمية.</div>
     </div>
   );
 }

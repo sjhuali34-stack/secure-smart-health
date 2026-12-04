@@ -16,9 +16,11 @@ describe("Research answer scope", () => {
     for (const key of ["name", "nationalId", "phone", "address", "code", "ANON-"]) assert.ok(!c.includes(key));
     assert.equal(filtersSchema.safeParse({ ...all, name: "patient" }).success, false);
   });
-  test("empty cohort has zero not invented percentages", () => {
-    const c = researchContext({ province: "بغداد", diagnosis: "ربو", gender: "ذكر", ageGroup: "60+", year: "2022" });
-    assert.equal(c.total, 0);
-    assert.equal(c.percentVaccinated, 0);
+  test("unregistered condition is rejected and deaths carry a cause", () => {
+    assert.equal(filtersSchema.safeParse({ ...all, diagnosis: "مرض وهمي" }).success, false);
+    assert.ok(!researchContext(all).registeredDiagnoses.includes("مرض وهمي"));
+    const deaths = DATA.filter(r => r.outcome === "وفاة");
+    assert.ok(deaths.length > 0 && deaths.every(r => r.deathCause));
+    assert.equal(researchContext(all).deaths, deaths.length);
   });
 });

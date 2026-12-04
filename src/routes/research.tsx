@@ -40,7 +40,7 @@ function ResearchDashboard() {
   const rows = useMemo(() => filterResearch(f), [f]);
 
   const exportFile = (type: "csv" | "json") => {
-    const cols: (keyof Rec)[] = ["code", "gender", "ageGroup", "province", "diagnosis", "vaccinated", "year", "outcome"];
+    const cols: (keyof Rec)[] = ["code", "gender", "ageGroup", "province", "diagnosis", "vaccinated", "year", "outcome", "deathCause"];
     const body = type === "csv"
       ? "\uFEFF" + [cols.join(","), ...rows.map((r) => cols.map((c) => String(r[c])).join(","))].join("\n")
       : JSON.stringify(rows, null, 2);
@@ -77,6 +77,8 @@ function ResearchDashboard() {
   const vacc = rows.filter((r) => r.vaccinated).length;
   const hosp = rows.filter((r) => r.outcome === "تنويم").length;
   const chronic = rows.filter((r) => r.outcome === "مزمن").length;
+  const deaths = rows.filter((r) => r.outcome === "وفاة");
+  const byCause = countBy(deaths, "deathCause");
   const byDx = countBy(rows, "diagnosis");
   const byProv = countBy(rows, "province");
   const byAge = countBy(rows, "ageGroup");
@@ -105,17 +107,19 @@ function ResearchDashboard() {
       <ResearchAssistant filters={f} count={rows.length} />
       {tab === "indicators" && (
         <>
-          <div className="mb-4 grid gap-4 md:grid-cols-4">
+          <div className="mb-4 grid gap-4 md:grid-cols-5">
             <Stat icon={Users} label="عدد السجلات" value={String(rows.length)} />
             <Stat icon={ShieldCheck} label="نسبة التطعيم" value={`${pct(vacc)}%`} tone="success" />
             <Stat icon={Activity} label="نسبة التنويم" value={`${pct(hosp)}%`} tone="danger" />
             <Stat icon={BarChart3} label="حالات مزمنة" value={`${pct(chronic)}%`} tone="warn" />
+            <Stat icon={Activity} label="الوفيات" value={`${deaths.length} (${pct(deaths.length)}%)`} tone="danger" />
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
             <Bars title="انتشار التشخيصات" data={byDx} />
             <Bars title="التوزيع حسب المحافظة" data={byProv} />
             <Bars title="الفئات العمرية" data={byAge} />
             <Bars title="الاتجاه السنوي" data={byYear} />
+            <Bars title="أسباب الوفاة (من إجمالي السجلات)" data={byCause} />
           </div>
         </>
       )}
@@ -128,7 +132,7 @@ function ResearchDashboard() {
                 {rows.slice(0, 100).map((r) => (
                   <tr key={r.code} className="border-b border-border last:border-0">
                     <td className="py-2 font-mono">{r.code}</td><td>{r.gender}</td><td>{r.ageGroup}</td><td>{r.province}</td>
-                    <td>{r.diagnosis}</td><td>{r.vaccinated ? "نعم" : "لا"}</td><td>{r.year}</td><td>{r.outcome}</td>
+                    <td>{r.diagnosis}</td><td>{r.vaccinated ? "نعم" : "لا"}</td><td>{r.year}</td><td>{r.outcome}{r.deathCause ? ` — ${r.deathCause}` : ""}</td>
                   </tr>
                 ))}
               </tbody>

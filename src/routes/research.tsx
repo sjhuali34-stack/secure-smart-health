@@ -5,6 +5,9 @@ import { toast } from "sonner";
 import { RoleShell, Card, Stat } from "@/components/role-shell";
 import { PROV, DX, AGES, filterResearch, type Rec, type ResearchFilters } from "@/lib/research-data";
 import { ResearchAssistant } from "@/components/research-assistant";
+import { PopulationNote, PopulationRates } from "@/components/population-rates";
+import { formatRate } from "@/lib/population";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/research")({
   component: ResearchDashboard,
@@ -104,6 +107,7 @@ function ResearchDashboard() {
     <RoleShell icon={Microscope} title="البحث العلمي" subtitle="بيانات مجهولة الهوية للباحثين المعتمدين"
       tabs={TABS} active={tab} onTab={setTab} roleId="research" reportKind="تقرير بحثي">
       {filters}
+      <PopulationNote province={f.province} />
       <ResearchAssistant filters={f} count={rows.length} />
       {tab === "indicators" && (
         <>
@@ -115,8 +119,8 @@ function ResearchDashboard() {
             <Stat icon={Activity} label="الوفيات" value={`${deaths.length} (${pct(deaths.length)}%)`} tone="danger" />
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
-            <Bars title="انتشار التشخيصات" data={byDx} />
-            <Bars title="التوزيع حسب المحافظة" data={byProv} />
+            <Card><h2 className="mb-3 text-sm font-semibold">معدل تسجيل التشخيصات نسبةً للسكان</h2><PopulationRates data={byDx} province={f.province} /></Card>
+            <Card><h2 className="mb-3 text-sm font-semibold">معدل التسجيل حسب المحافظة</h2><PopulationRates data={byProv} byProvince /></Card>
             <Bars title="الفئات العمرية" data={byAge} />
             <Bars title="الاتجاه السنوي" data={byYear} />
             <Bars title="أسباب الوفاة (من إجمالي السجلات)" data={byCause} />
@@ -147,20 +151,21 @@ function ResearchDashboard() {
           {rows.length === 0 ? <div className="text-sm text-muted-foreground">لا توجد سجلات تطابق التصفية.</div> : (
             <ul className="list-disc space-y-2 pr-5 text-sm leading-relaxed">
               <li>شملت العينة <b>{rows.length}</b> سجلًا مجهول الهوية ({pct(rows.filter((r) => r.gender === "ذكر").length)}% ذكور).</li>
-              <li>التشخيص الأكثر انتشارًا: <b>{byDx[0]?.[0]}</b> بنسبة {pct(byDx[0]?.[1] ?? 0)}%.</li>
+              <li>التشخيص الأكثر تسجيلًا في العينة: <b>{byDx[0]?.[0]}</b> — {formatRate(byDx[0]?.[1] ?? 0, f.province)} من السكان.</li>
               <li>المحافظة الأعلى تسجيلًا: <b>{byProv[0]?.[0]}</b> ({byProv[0]?.[1]} حالة).</li>
               <li>الفئة العمرية الأكثر تأثرًا: <b>{byAge[0]?.[0]}</b> سنة.</li>
-              <li>نسبة التطعيم <b>{pct(vacc)}%</b>{pct(vacc) < 75 ? " — دون المستهدف الوطني (75%)، يُقترح إطلاق حملة تطعيم." : " — ضمن المستهدف الوطني."}</li>
+              <li>نسبة التطعيم داخل العينة فقط <b>{pct(vacc)}%</b> — لا تمثل التغطية الوطنية.</li>
               <li>نسبة التنويم <b>{pct(hosp)}%</b> والحالات المزمنة <b>{pct(chronic)}%</b>.</li>
             </ul>
           )}
-          <button onClick={() => {
+          <Button onClick={() => {
             const txt = `ملخص نتائج البحث — UR-SEHR\n${new Date().toLocaleString("ar")}\nعدد السجلات: ${rows.length}\nالتشخيص الأكثر: ${byDx[0]?.[0] ?? "-"}\nالمحافظة الأعلى: ${byProv[0]?.[0] ?? "-"}\nالتطعيم: ${pct(vacc)}%\nالتنويم: ${pct(hosp)}%\nمزمن: ${pct(chronic)}%\n`;
+            const populationText = `\nمعدل التشخيص الأعلى نسبة للسكان: ${formatRate(byDx[0]?.[1] ?? 0, f.province)}\nمرجع السكان: تعداد 2024 النهائي المنشور 26 نوفمبر 2025\nالحالات تجريبية؛ النسب الأخرى حصص من العينة وليست انتشارًا وطنيًا.\n`;
             const a = document.createElement("a");
-            a.href = URL.createObjectURL(new Blob(["\uFEFF" + txt], { type: "text/plain;charset=utf-8" }));
+            a.href = URL.createObjectURL(new Blob(["\uFEFF" + txt + populationText], { type: "text/plain;charset=utf-8" }));
             a.download = "UR-SEHR-research-summary.txt"; a.click();
             toast.success("تم تنزيل الملخص");
-          }} className="mt-4 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"><Download className="ml-1 inline h-3 w-3" />تنزيل الملخص</button>
+          }} className="mt-4"><Download />تنزيل الملخص</Button>
         </Card>
       )}
     </RoleShell>

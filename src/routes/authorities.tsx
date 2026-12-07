@@ -1,218 +1,157 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import {
-  Landmark, Building2, Hospital, Stethoscope, Pill, FlaskConical,
-  BarChart3, ShieldCheck, Activity, MapPin, Phone, Globe,
-} from "lucide-react";
-import { RoleShell, Card, Stat, Row } from "@/components/role-shell";
+import { useEffect, useState } from "react";
+import { Building2, Hospital, Stethoscope, Home, Layers, FileText, Plus, Save, Users, BedDouble, ClipboardList } from "lucide-react";
+import { toast } from "sonner";
+import { RoleShell, Stat } from "@/components/role-shell";
+import { Button } from "@/components/ui/button";
+import { FacilityDocumentPreview } from "@/components/facility-document";
+import { PROV } from "@/lib/research-data";
+import { FACILITY_KINDS, FACILITY_KEY, EMPTY_FACILITIES, DOCUMENT_KINDS, departmentTemplate, validDepartment, validDocument, type FacilityKind, type FacilityState, type Department, type FacilityDocument } from "@/lib/facility-management";
 
 export const Route = createFileRoute("/authorities")({
-  component: AuthoritiesDashboard,
-  head: () => ({
-    meta: [
-      { title: "الهيئات الصحية | UR-SEHR" },
-      { name: "description", content: "دليل الهيئات والمؤسسات الصحية ومؤشرات جاهزيتها." },
-      { property: "og:title", content: "الهيئات الصحية | UR-SEHR" },
-      { property: "og:description", content: "دليل الهيئات والمؤسسات الصحية ومؤشرات جاهزيتها." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
+  component: FacilityAdministration,
+  head: () => ({ meta: [
+    { title: "إدارة المنشآت الصحية | UR-SEHR" },
+    { name: "description", content: "إدارة المستشفيات والمراكز والبيوت الصحية وأقسامها ومسودات التقارير والإجازات والبطاقات الصحية." },
+    { property: "og:title", content: "إدارة المنشآت الصحية | UR-SEHR" },
+    { property: "og:description", content: "إدارة الأقسام والموارد والوثائق الإدارية للمنشأة الصحية." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
 });
-
 const TABS = [
-  { id: "overview", label: "نظرة عامة", icon: BarChart3 },
-  { id: "directory", label: "دليل الهيئات", icon: Landmark },
-  { id: "readiness", label: "الجاهزية", icon: ShieldCheck },
-  { id: "performance", label: "الأداء", icon: Activity },
+  { id: "overview", label: "إدارة المنشأة", icon: Building2 },
+  { id: "departments", label: "الأقسام والوحدات", icon: Layers },
+  { id: "documents", label: "التقارير والوثائق", icon: FileText },
 ];
+const field = "w-full min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-sm";
+const statusLabels = { active: "يعمل", limited: "خدمة محدودة", closed: "متوقف / غير مفعّل" };
 
-type Authority = {
-  id: string;
-  name: string;
-  kind: "ministry" | "directorate" | "hospital" | "center" | "agency";
-  governorate: string;
-  staff: number;
-  readiness: number; // %
-  phone: string;
-  status: "active" | "limited" | "offline";
-};
-
-const KIND_META: Record<Authority["kind"], { label: string; icon: typeof Building2 }> = {
-  ministry: { label: "وزارة/هيئة مركزية", icon: Landmark },
-  directorate: { label: "دائرة صحة محافظة", icon: Building2 },
-  hospital: { label: "مستشفى", icon: Hospital },
-  center: { label: "مركز صحي", icon: Stethoscope },
-  agency: { label: "جهة ساندة", icon: Pill },
-};
-
-const AUTHORITIES: Authority[] = [
-  { id: "A1", name: "وزارة الصحة — المكتب المركزي", kind: "ministry", governorate: "بغداد", staff: 2400, readiness: 98, phone: "0790-000-0001", status: "active" },
-  { id: "A2", name: "دائرة صحة بغداد / الرصافة", kind: "directorate", governorate: "بغداد", staff: 18500, readiness: 91, phone: "0790-000-0002", status: "active" },
-  { id: "A3", name: "دائرة صحة بغداد / الكرخ", kind: "directorate", governorate: "بغداد", staff: 16200, readiness: 89, phone: "0790-000-0003", status: "active" },
-  { id: "A4", name: "دائرة صحة البصرة", kind: "directorate", governorate: "البصرة", staff: 12400, readiness: 84, phone: "0790-000-0004", status: "active" },
-  { id: "A5", name: "دائرة صحة نينوى", kind: "directorate", governorate: "نينوى", staff: 9800, readiness: 76, phone: "0790-000-0005", status: "limited" },
-  { id: "A6", name: "دائرة صحة أربيل", kind: "directorate", governorate: "أربيل", staff: 8600, readiness: 93, phone: "0790-000-0006", status: "active" },
-  { id: "A7", name: "مستشفى بغداد التعليمي", kind: "hospital", governorate: "بغداد", staff: 2100, readiness: 88, phone: "0790-000-0007", status: "active" },
-  { id: "A8", name: "مستشفى البصرة العام", kind: "hospital", governorate: "البصرة", staff: 1750, readiness: 81, phone: "0790-000-0008", status: "active" },
-  { id: "A9", name: "مركز الزهور الصحي", kind: "center", governorate: "بغداد", staff: 64, readiness: 95, phone: "0790-000-0009", status: "active" },
-  { id: "A10", name: "الهيئة العامة للغذاء والدواء", kind: "agency", governorate: "بغداد", staff: 540, readiness: 90, phone: "0790-000-0010", status: "active" },
-  { id: "A11", name: "مختبر الصحة العامة المركزي", kind: "agency", governorate: "بغداد", staff: 320, readiness: 87, phone: "0790-000-0011", status: "active" },
-  { id: "A12", name: "دائرة صحة ذي قار", kind: "directorate", governorate: "ذي قار", staff: 7200, readiness: 72, phone: "0790-000-0012", status: "limited" },
-];
-
-const STATUS_META = {
-  active: { label: "نشطة", tone: "success" as const },
-  limited: { label: "قدرة محدودة", tone: "warn" as const },
-  offline: { label: "خارج الخدمة", tone: "danger" as const },
-};
-
-function AuthoritiesDashboard() {
+function FacilityAdministration() {
+  const [state, setState] = useState<FacilityState>(EMPTY_FACILITIES);
+  const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState("overview");
-  const [kindFilter, setKindFilter] = useState<"all" | Authority["kind"]>("all");
-  const [query, setQuery] = useState("");
-
-  const filtered = useMemo(() => AUTHORITIES.filter((a) =>
-    (kindFilter === "all" || a.kind === kindFilter) &&
-    (!query.trim() || a.name.includes(query.trim()) || a.governorate.includes(query.trim()))
-  ), [kindFilter, query]);
-
-  const avgReadiness = Math.round(AUTHORITIES.reduce((s, a) => s + a.readiness, 0) / AUTHORITIES.length);
-  const totalStaff = AUTHORITIES.reduce((s, a) => s + a.staff, 0);
-
-  return (
-    <RoleShell
-      icon={Landmark}
-      title="الهيئات الصحية"
-      subtitle="دليل المؤسسات الصحية ومؤشرات الجاهزية والأداء"
-      tabs={TABS}
-      active={tab}
-      onTab={setTab}
-      roleId="authorities"
-      reportKind="تقرير هيئة"
-    >
-      {tab === "overview" && (
-        <>
-          <div className="mb-4 grid gap-4 md:grid-cols-4">
-            <Stat icon={Landmark} label="هيئات مسجلة" value={String(AUTHORITIES.length)} />
-            <Stat icon={Activity} label="متوسط الجاهزية" value={`${avgReadiness}%`} tone="success" />
-            <Stat icon={ShieldCheck} label="كوادر عاملة" value={totalStaff.toLocaleString("ar")} />
-            <Stat icon={Building2} label="قدرة محدودة" value={String(AUTHORITIES.filter((a) => a.status === "limited").length)} tone="warn" />
-          </div>
-          <Card>
-            <div className="mb-3 text-sm font-semibold">أعلى الهيئات جاهزية</div>
-            {[...AUTHORITIES].sort((a, b) => b.readiness - a.readiness).slice(0, 5).map((a) => (
-              <Row key={a.id} title={a.name} meta={`${KIND_META[a.kind].label} · ${a.governorate}`} status={`${a.readiness}%`} statusTone={a.readiness >= 90 ? "success" : "warn"} />
-            ))}
-          </Card>
-        </>
-      )}
-
-      {tab === "directory" && (
-        <Card>
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="ابحث بالاسم أو المحافظة…"
-              className="w-full max-w-xs rounded-xl border border-border bg-background px-3 py-2 text-[13px] focus:border-primary focus:outline-none"
-            />
-            <div className="flex flex-wrap gap-1.5">
-              <button onClick={() => setKindFilter("all")}
-                className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${kindFilter === "all" ? "border-foreground bg-foreground text-background" : "border-border bg-background text-muted-foreground"}`}>
-                الكل
-              </button>
-              {(Object.keys(KIND_META) as Authority["kind"][]).map((k) => (
-                <button key={k} onClick={() => setKindFilter(k)}
-                  className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${kindFilter === k ? "border-foreground bg-foreground text-background" : "border-border bg-background text-muted-foreground"}`}>
-                  {KIND_META[k].label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="grid gap-3 md:grid-cols-2">
-            {filtered.map((a) => {
-              const KIcon = KIND_META[a.kind].icon;
-              const st = STATUS_META[a.status];
-              return (
-                <div key={a.id} className="rounded-2xl border border-border bg-background p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3">
-                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-primary">
-                        <KIcon className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <div className="text-[13.5px] font-semibold text-foreground">{a.name}</div>
-                        <div className="mt-0.5 text-[11px] text-muted-foreground">{KIND_META[a.kind].label}</div>
-                      </div>
-                    </div>
-                    <span className={`rounded-full px-2.5 py-1 text-[10px] font-medium ${st.tone === "success" ? "bg-success/10 text-success" : st.tone === "warn" ? "bg-[oklch(0.95_0.1_70)] text-[oklch(0.5_0.15_70)]" : "bg-destructive/10 text-destructive"}`}>
-                      {st.label}
-                    </span>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-                    <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" /> {a.governorate}</span>
-                    <span className="inline-flex items-center gap-1"><Phone className="h-3 w-3" /> {a.phone}</span>
-                    <span className="inline-flex items-center gap-1"><Globe className="h-3 w-3" /> {a.staff.toLocaleString("ar")} موظف</span>
-                  </div>
-                  <div className="mt-3">
-                    <div className="mb-1 flex justify-between text-[10.5px] text-muted-foreground">
-                      <span>الجاهزية التشغيلية</span><span>{a.readiness}%</span>
-                    </div>
-                    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                      <div className={`h-full rounded-full ${a.readiness >= 90 ? "bg-success" : a.readiness >= 75 ? "bg-primary" : "bg-[oklch(0.7_0.15_70)]"}`} style={{ width: `${a.readiness}%` }} />
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-            {filtered.length === 0 && (
-              <div className="col-span-full rounded-xl border border-dashed border-border bg-background p-8 text-center text-[12px] text-muted-foreground">
-                لا توجد هيئات مطابقة للبحث.
-              </div>
-            )}
-          </div>
-        </Card>
-      )}
-
-      {tab === "readiness" && (
-        <Card>
-          <div className="mb-3 text-sm font-semibold">الجاهزية حسب المحافظة</div>
-          {["بغداد", "البصرة", "نينوى", "أربيل", "ذي قار"].map((g) => {
-            const list = AUTHORITIES.filter((a) => a.governorate === g);
-            const avg = list.length ? Math.round(list.reduce((s, a) => s + a.readiness, 0) / list.length) : 0;
-            return (
-              <Row key={g} title={g} meta={`${list.length} هيئة · ${list.reduce((s, a) => s + a.staff, 0).toLocaleString("ar")} موظف`}
-                status={`${avg}%`} statusTone={avg >= 90 ? "success" : avg >= 78 ? "info" : "warn"} />
-            );
+  const [setup, setSetup] = useState(false);
+  const [kind, setKind] = useState<FacilityKind | null>(null);
+  const [name, setName] = useState("");
+  const [province, setProvince] = useState("بغداد");
+  const [directorate, setDirectorate] = useState("");
+  const [specialty, setSpecialty] = useState("عام");
+  const [departmentName, setDepartmentName] = useState("");
+  const [selectedDoc, setSelectedDoc] = useState("");
+  const [docKind, setDocKind] = useState<FacilityDocument["kind"]>("تقرير طبي");
+  const [patient, setPatient] = useState("");
+  const [healthId, setHealthId] = useState("");
+  const [clinician, setClinician] = useState("");
+  const [date, setDate] = useState("");
+  const [body, setBody] = useState("");
+  const [days, setDays] = useState(1);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(FACILITY_KEY);
+      if (saved) {
+        const parsed: FacilityState = JSON.parse(saved);
+        if (Array.isArray(parsed.facilities) && Array.isArray(parsed.documents)) setState(parsed);
+      }
+    } catch { toast.error("تعذر قراءة البيانات المحفوظة محليًا"); }
+    setDate(new Date().toISOString().slice(0, 10));
+    setLoaded(true);
+  }, []);
+  function save(next: FacilityState) {
+    try { localStorage.setItem(FACILITY_KEY, JSON.stringify(next)); setState(next); }
+    catch { toast.error("تعذر حفظ التغييرات؛ مساحة الجهاز غير متاحة"); }
+  }
+  const facility = state.facilities.find(f => f.id === state.selectedId);
+  const documents = state.documents.filter(d => d.facilityId === facility?.id);
+  const document = documents.find(d => d.id === selectedDoc);
+  const showSetup = setup || !facility;
+  const beds = facility?.departments.reduce((n, d) => n + d.beds, 0) ?? 0;
+  const occupied = facility?.departments.reduce((n, d) => n + d.occupied, 0) ?? 0;
+  function updateDepartment(id: string, patch: Partial<Department>) {
+    if (!facility) return;
+    const current = facility.departments.find(d => d.id === id);
+    if (!current) return;
+    const next = { ...current, ...patch };
+    if (!validDepartment(next)) { toast.error("الأعداد صحيحة وغير سالبة، والمشغول لا يتجاوز عدد الأسرّة"); return; }
+    save({ ...state, facilities: state.facilities.map(f => f.id === facility.id ? { ...f, departments: f.departments.map(d => d.id === id ? next : d) } : f) });
+  }
+  return <RoleShell icon={Hospital} title="الهيئات الصحية — إدارة المنشأة" subtitle={facility ? facility.name : "المستشفيات والمراكز الصحية والبيوت الصحية"} tabs={TABS} active={tab} onTab={setTab} roleId="authorities" reportKind="وثيقة منشأة">
+    <p className="mb-4 border-r-4 border-warning bg-muted p-3 text-xs leading-6 text-muted-foreground">وضع تجريبي: الإعدادات والوثائق تحفظ على هذا الجهاز فقط ولا تتزامن بين المؤسسات. لا تدخل بيانات مرضى حقيقية؛ إصدار الوثائق الرسمية يتطلب صلاحيات واعتمادًا وتوقيعًا معتمدًا.</p>
+    {!loaded ? <p>جارٍ فتح المنشأة…</p> : <>
+      {facility && <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
+        <label className="min-w-0 flex-1 text-xs">المنشأة الحالية<select aria-label="المنشأة الحالية" className={`${field} mt-1 max-w-md`} value={state.selectedId} onChange={e => { save({ ...state, selectedId: e.target.value }); setSelectedDoc(""); setSetup(false); }}>
+          {state.facilities.map(f => <option key={f.id} value={f.id}>{f.name} — {f.province}</option>)}
+        </select></label>
+        <Button variant="outline" onClick={() => { setSetup(true); setKind(null); setName(""); }}><Plus />إضافة منشأة</Button>
+      </div>}
+      {showSetup ? <section className="space-y-5">
+        <h2 className="text-lg font-semibold">اختيار نوع المنشأة الصحية</h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {FACILITY_KINDS.map(k => { const Icon = k.id === "health-house" ? Home : k.id.includes("hospital") ? Hospital : Stethoscope;
+            return <Button key={k.id} variant="outline" aria-pressed={kind === k.id} className={`h-auto min-h-24 justify-start whitespace-normal p-4 text-right ${kind === k.id ? "border-primary bg-accent" : ""}`} onClick={() => setKind(k.id)}>
+              <Icon /><span><span className="block font-semibold">{k.label}</span><span className="mt-1 block text-xs text-muted-foreground">{k.detail}</span></span>
+            </Button>;
           })}
-        </Card>
-      )}
-
-      {tab === "performance" && (
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card>
-            <div className="text-sm font-semibold">زيارات المرضى هذا الشهر</div>
-            <div className="mt-2 text-3xl font-semibold">5.4M</div>
-            <div className="mt-1 text-[11px] text-success">+6% عن الشهر السابق</div>
-          </Card>
-          <Card>
-            <div className="text-sm font-semibold">متوسط زمن الانتظار</div>
-            <div className="mt-2 text-3xl font-semibold">23 د</div>
-            <div className="mt-1 text-[11px] text-muted-foreground">هدف الوزارة: أقل من 30 دقيقة</div>
-          </Card>
-          <Card>
-            <div className="text-sm font-semibold">بلاغات الجودة المغلقة</div>
-            <div className="mt-2 text-3xl font-semibold">184</div>
-            <div className="mt-1 text-[11px] text-muted-foreground">من أصل 211 هذا الربع</div>
-          </Card>
-          <Card>
-            <div className="text-sm font-semibold">التزام رفع التقارير</div>
-            <div className="mt-2 text-3xl font-semibold">96%</div>
-            <div className="mt-1 text-[11px] text-success">ضمن المستهدف الوطني</div>
-          </Card>
         </div>
-      )}
-    </RoleShell>
-  );
+        {kind && <form className="grid max-w-3xl gap-4 sm:grid-cols-2" onSubmit={e => {
+          e.preventDefault();
+          if (!name.trim() || !directorate.trim()) return;
+          const item = { id: crypto.randomUUID(), kind, name: name.trim(), province, directorate: directorate.trim(), specialty, departments: departmentTemplate(kind) };
+          save({ ...state, selectedId: item.id, facilities: [...state.facilities, item] }); setSetup(false); setTab("overview"); toast.success("تم حفظ المنشأة؛ حدد الأقسام العاملة وأعداد الموارد");
+        }}>
+          <label className="text-xs">اسم المنشأة<input aria-label="اسم المنشأة" required maxLength={120} className={`${field} mt-1`} value={name} onChange={e => setName(e.target.value)} /></label>
+          <label className="text-xs">المحافظة<select aria-label="محافظة المنشأة" className={`${field} mt-1`} value={province} onChange={e => setProvince(e.target.value)}>{PROV.map(p => <option key={p}>{p}</option>)}</select></label>
+          <label className="text-xs">دائرة الصحة / الجهة المشرفة<input aria-label="دائرة الصحة" required maxLength={120} className={`${field} mt-1`} value={directorate} onChange={e => setDirectorate(e.target.value)} /></label>
+          <label className="text-xs">التخصص<select aria-label="تخصص المنشأة" className={`${field} mt-1`} value={specialty} onChange={e => setSpecialty(e.target.value)}><option>عام</option><option>تخصصي</option><option>رعاية صحية أولية</option></select></label>
+          <div className="flex gap-2 sm:col-span-2"><Button type="submit"><Save />حفظ المنشأة</Button>{facility && <Button type="button" variant="ghost" onClick={() => setSetup(false)}>إلغاء</Button>}</div>
+        </form>}
+        <p className="text-xs text-muted-foreground">مرجع التصنيف: <a className="text-primary underline" href="https://www.cosit.gov.iq/ar/env-ind" target="_blank" rel="noreferrer">المؤشرات الصحية العراقية ٢٠٢٤</a> — الأقسام قابلة للتهيئة حسب الخدمات الفعلية للمنشأة.</p>
+      </section> : facility && <>
+        {tab === "overview" && <>
+          <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Stat icon={Layers} label="أقسام عاملة" value={String(facility.departments.filter(d => d.status === "active").length)} tone="success" />
+            <Stat icon={Users} label="الملاك المسجل" value={String(facility.departments.reduce((n, d) => n + d.staff, 0))} />
+            <Stat icon={BedDouble} label="الأسرّة المشغولة / الكلية" value={`${occupied} / ${beds}`} />
+            <Stat icon={ClipboardList} label="وثائق بانتظار الاعتماد" value={String(documents.filter(d => d.status === "pending").length)} tone="warn" />
+          </div>
+          <div className="mb-5 border-b border-border pb-4 text-sm leading-7"><h2 className="text-lg font-semibold">{facility.name}</h2><p>{FACILITY_KINDS.find(k => k.id === facility.kind)?.label} · {facility.specialty} · {facility.province}</p><p className="text-muted-foreground">{facility.directorate}</p></div>
+          <h2 className="mb-3 text-sm font-semibold">حالة الأقسام</h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{facility.departments.map(d => <div key={d.id} className="rounded-lg border border-border bg-surface p-4"><h3 className="font-semibold">{d.name}</h3><p className={`mt-2 text-xs ${d.status === "active" ? "text-success" : d.status === "limited" ? "text-warning" : "text-muted-foreground"}`}>{statusLabels[d.status]}</p><p className="mt-2 text-xs text-muted-foreground">{d.staff} موظف{d.beds > 0 ? ` · ${d.occupied} / ${d.beds} سرير` : ""}</p></div>)}</div>
+          <div className="mt-5 flex flex-wrap gap-2"><Button onClick={() => setTab("departments")}><Layers />إدارة الأقسام</Button><Button variant="outline" onClick={() => setTab("documents")}><FileText />وثيقة جديدة</Button></div>
+        </>}
+        {tab === "departments" && <section>
+          <h2 className="mb-4 text-lg font-semibold">الأقسام والوحدات — {facility.name}</h2>
+          <div className="grid gap-4 lg:grid-cols-2">{facility.departments.map(d => <section key={d.id} className="rounded-lg border border-border bg-surface p-4">
+            <h3 className="mb-3 font-semibold">{d.name}</h3>
+            <label className="text-xs">الحالة<select aria-label={`حالة ${d.name}`} className={`${field} my-2`} value={d.status} onChange={e => { const status = e.target.value; if (status === "active" || status === "limited" || status === "closed") updateDepartment(d.id, { status }); }}>{Object.entries(statusLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+            <div className="grid grid-cols-3 gap-2">{([{ key: "staff", label: "الملاك" }, { key: "beds", label: "الأسرّة" }, { key: "occupied", label: "المشغول" }] as const).map(({ key, label }) => <label key={key} className="text-xs">{label}<input aria-label={`${label} ${d.name}`} type="number" min={0} step={1} className={`${field} mt-1`} value={d[key]} onChange={e => updateDepartment(d.id, { [key]: Number(e.target.value) })} /></label>)}</div>
+          </section>)}</div>
+          <form className="mt-5 flex max-w-xl gap-2" onSubmit={e => { e.preventDefault(); if (!departmentName.trim()) return; if (facility.departments.some(d => d.name === departmentName.trim())) { toast.error("القسم موجود بالفعل"); return; } save({ ...state, facilities: state.facilities.map(f => f.id === facility.id ? { ...f, departments: [...f.departments, { id: crypto.randomUUID(), name: departmentName.trim(), status: "closed", staff: 0, beds: 0, occupied: 0 }] } : f) }); setDepartmentName(""); }}>
+            <input aria-label="اسم القسم الجديد" className={field} required maxLength={80} placeholder="اسم القسم أو الوحدة" value={departmentName} onChange={e => setDepartmentName(e.target.value)} /><Button type="submit"><Plus />إضافة</Button>
+          </form>
+        </section>}
+        {tab === "documents" && <section className="space-y-6">
+          <h2 className="text-lg font-semibold">التقارير والإجازات والبطاقات الصحية</h2>
+          <form className="grid gap-4 border-b border-border pb-5 sm:grid-cols-2" onSubmit={e => {
+            e.preventDefault(); const value = { kind: docKind, patient, healthId, body, days, clinician };
+            if (!validDocument(value)) { toast.error("أكمل بيانات المراجع والطبيب والمحتوى ومدة الإجازة"); return; }
+            const doc: FacilityDocument = { ...value, id: `DRAFT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, facilityId: facility.id, date, status: "draft" };
+            save({ ...state, documents: [doc, ...state.documents] }); setSelectedDoc(doc.id); setPatient(""); setHealthId(""); setBody(""); setClinician(""); toast.success("تم حفظ المسودة؛ لم تصدر وثيقة رسمية");
+          }}>
+            <label className="text-xs">نوع الوثيقة<select aria-label="نوع الوثيقة" className={`${field} mt-1`} value={docKind} onChange={e => { const k = DOCUMENT_KINDS.find(k => k === e.target.value); if (k) setDocKind(k); }}>{DOCUMENT_KINDS.map(k => <option key={k}>{k}</option>)}</select></label>
+            <label className="text-xs">التاريخ / بدء الإجازة<input aria-label="تاريخ الوثيقة" required type="date" className={`${field} mt-1`} value={date} onChange={e => setDate(e.target.value)} /></label>
+            <label className="text-xs">اسم المراجع<input aria-label="اسم المراجع" required maxLength={100} className={`${field} mt-1`} value={patient} onChange={e => setPatient(e.target.value)} /></label>
+            <label className="text-xs">الرقم الصحي<input aria-label="الرقم الصحي للمراجع" required maxLength={40} className={`${field} mt-1`} value={healthId} onChange={e => setHealthId(e.target.value)} /></label>
+            {docKind !== "بطاقة صحية" && <label className="text-xs">الطبيب المعالج<input aria-label="الطبيب المعالج" required maxLength={100} className={`${field} mt-1`} value={clinician} onChange={e => setClinician(e.target.value)} /></label>}
+            {docKind === "إجازة صحية" && <label className="text-xs">مدة الإجازة بالأيام<input aria-label="مدة الإجازة" type="number" min={1} step={1} required className={`${field} mt-1`} value={days} onChange={e => setDays(Number(e.target.value))} /></label>}
+            <label className="text-xs sm:col-span-2">{docKind === "بطاقة صحية" ? "ملاحظات إدارية" : "محتوى الطبيب / سبب طلب الإجازة"}<textarea aria-label="محتوى الوثيقة" required={docKind !== "بطاقة صحية"} maxLength={4000} rows={4} className={`${field} mt-1`} value={body} onChange={e => setBody(e.target.value)} /></label>
+            <div><Button type="submit"><Save />حفظ ومعاينة المسودة</Button></div>
+          </form>
+          <div><h3 className="mb-3 text-sm font-semibold">سجل وثائق المنشأة ({documents.length})</h3>{!documents.length && <p className="text-xs text-muted-foreground">لا توجد وثائق محفوظة لهذه المنشأة.</p>}
+            {documents.map(d => <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 text-xs"><div><p className="font-semibold">{d.kind} — {d.patient}</p><p className="mt-1 text-muted-foreground">{d.id} · {d.date} · {d.status === "draft" ? "مسودة" : "بانتظار التوقيع والختم"}</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => setSelectedDoc(d.id)}>معاينة</Button>{d.status === "draft" && <Button size="sm" variant="secondary" onClick={() => { save({ ...state, documents: state.documents.map(doc => doc.id === d.id ? { ...doc, status: "pending" } : doc) }); toast.success("وضعت المسودة بانتظار الاعتماد؛ لم تُوقّع أو تُرسل خارج هذا الجهاز"); }}>بانتظار الاعتماد</Button>}</div></div>)}
+          </div>
+          {document && <FacilityDocumentPreview facility={facility} document={document} />}
+        </section>}
+      </>}
+    </>}
+  </RoleShell>;
 }

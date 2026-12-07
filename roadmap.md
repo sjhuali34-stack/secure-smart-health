@@ -1,6 +1,5 @@
-- [x] Add filtered, anonymized research questions and streamed grounded answers.
-- [x] Verify privacy, filtering, live answers and app health.
-- [x] Apply required package security update.
-- [x] Environmental surveillance map for the ministry (Iraq map with hazard hotspots).
-- [x] Community health environmental hazard reporting with photo upload.
-- [x] Health authorities interface (/authorities).
+- [ ] Correct population-based recorded-case rates using verified census denominators in research, ministry and AI context.
+- [ ] Replace authorities directory with facility selection, departments and draft administrative documents.
+- [ ] Test calculations, document workflow and desktop/mobile app health.
+
+- [ ] Add verified Iraqi Ministry of Health logo to clearly nonofficial draft documents.

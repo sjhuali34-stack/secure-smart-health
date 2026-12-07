@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CENSUS, recordedRate } from "./population";
 
 export const PROV = ["بغداد", "البصرة", "نينوى", "أربيل", "النجف", "كربلاء", "السليمانية", "دهوك", "كركوك", "ديالى", "الأنبار", "صلاح الدين", "بابل", "واسط", "ذي قار", "ميسان", "المثنى", "القادسية"];
 export const DX = [
@@ -53,6 +54,10 @@ export function researchContext(f: ResearchFilters) {
     d.total++; d.outcome[r.outcome] = (d.outcome[r.outcome] ?? 0) + 1; d.province[r.province] = (d.province[r.province] ?? 0) + 1;
   }
   return { source: "بيانات تجريبية مولّدة، وليست سجلات مواطنين حقيقية", filters: f, total: rows.length,
+    populationReference: { ...CENSUS, denominator: recordedRate(0, f.province)?.population, scope: f.province || "العراق", note: "مقام إجمالي السكان ثابت لتعداد 2024؛ ليس مقام الجنس أو العمر، ولا تقديرًا لسكان سنة أخرى. السليمانية تشمل حلبجة." },
+    recordedCasesRate: recordedRate(rows.length, f.province),
+    diagnosisPopulationRates: Object.fromEntries(Object.entries(byDx).map(([dx, value]) => [dx, recordedRate(value.total, f.province)])),
+    provincePopulationRates: Object.fromEntries(Object.entries(counts(rows, "province")).map(([province, cases]) => [province, recordedRate(cases, province)])),
     registeredDiagnoses: DX, registeredProvinces: PROV,
     vaccinated: rows.filter(r => r.vaccinated).length,
     percentVaccinated: rows.length ? Math.round(rows.filter(r => r.vaccinated).length / rows.length * 100) : 0,

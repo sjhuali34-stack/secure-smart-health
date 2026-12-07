@@ -10,6 +10,9 @@ import { BroadcastAlertDialog } from "@/components/app-dialogs";
 import { IraqEnvMap } from "@/components/iraq-env-map";
 import { BIRTHS, DEATH_CAUSES, TOTAL_DEATHS } from "@/lib/vital-stats";
 import { store, useStore, type EnvReport } from "@/lib/app-store";
+import { CENSUS, formatRate } from "@/lib/population";
+import { DATA, DX, PROV, filterResearch, type ResearchFilters } from "@/lib/research-data";
+import { PopulationNote, PopulationRates } from "@/components/population-rates";
 import {
   SEED_HOTSPOTS, HAZARD_META, SEVERITY_META, hotspotsByGovernorate,
   type EnvHazardType, type EnvHotspot,
@@ -74,7 +77,7 @@ function MinistryDashboard() {
       {tab === "national" && (
         <>
           <div className="mb-4 grid gap-4 md:grid-cols-4">
-            <Stat icon={Users} label="مواطنون مسجّلون" value="41.2M" trend="+12k هذا الأسبوع" />
+            <Stat icon={Users} label="سكان العراق — تعداد ٢٠٢٤" value={CENSUS.total.toLocaleString("en-US")} trend="النتائج النهائية — نوفمبر ٢٠٢٥" />
             <Stat icon={Activity} label="زيارات اليوم" value="184,302" />
             <Stat icon={Building2} label="منشآت نشطة" value="2,847" />
             <Stat icon={TrendingUp} label="رضا المرضى" value="92%" tone="success" />
@@ -90,14 +93,7 @@ function MinistryDashboard() {
       )}
       {tab === "envmap" && <EnvSurveillance />}
       {tab === "vital" && <VitalStats />}
-      {tab === "epidemic" && (
-        <Card>
-          <Row title="إنفلونزا موسمية" meta="3,210 حالة هذا الأسبوع" status="ارتفاع" statusTone="warn" />
-          <Row title="حمى الضنك — البصرة" meta="48 حالة مؤكدة" status="مراقبة" statusTone="danger" />
-          <Row title="حصبة — نينوى" meta="12 حالة" status="مستقر" statusTone="info" />
-          <Row title="كوفيد-19" meta="معدّل R = 0.8" status="متراجع" statusTone="success" />
-        </Card>
-      )}
+      {tab === "epidemic" && <DiseaseSurveillance />}
       {tab === "vaccines" && (
         <div className="grid gap-4 md:grid-cols-2">
           <Card><div className="text-xs text-muted-foreground">التغطية الوطنية (أطفال &lt; 5)</div><div className="mt-2 text-4xl font-semibold">94.2%</div><div className="mt-1 text-[11px] text-success">هدف 95% — قريب</div></Card>
@@ -227,6 +223,7 @@ function EnvSurveillance() {
                 </span>
               </div>
               <p className="mt-3 text-[12.5px] leading-relaxed text-muted-foreground">{selected.detail}</p>
+              <p className="mt-2 text-xs text-muted-foreground">معدل الحالات المرتبطة التجريبي: {formatRate(selected.cases ?? 0, selected.governorate)} — سكان المحافظة، تعداد ٢٠٢٤؛ ليس انتشارًا مثبتًا أو معدلًا لسكان موقع البؤرة وحده.</p>
               <div className="mt-3 grid grid-cols-2 gap-2 text-center">
                 <div className="rounded-xl border border-border bg-background p-2.5">
                   <div className="text-lg font-semibold">{(selected.cases ?? 0).toLocaleString("ar")}</div>

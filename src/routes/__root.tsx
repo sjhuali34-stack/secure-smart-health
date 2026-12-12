@@ -74,7 +74,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "UR-SEHR | منصة اور للسجلات الصحية الإلكترونية الذكية" },
       { name: "description", content: "منصة وطنية صحية ذكية موحدة لإدارة السجلات الطبية وربط الجهات الصحية." },
     ],
-    links: [{ rel: "stylesheet", href: appCss }],
+    links: [{ rel: "stylesheet", href: appCss }, { rel: "icon", type: "image/png", href: "/favicon.png" }],
   }),
   shellComponent: RootShell,
   component: RootComponent,

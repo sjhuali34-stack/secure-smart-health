@@ -146,3 +146,10 @@
 .high-contrast * {
   text-shadow: none !important;
 }
+
+@media print {
+  body * { visibility: hidden; }
+  .facility-print, .facility-print * { visibility: visible; }
+  .facility-print { position: absolute; inset: 0; width: 100%; border: 0; box-shadow: none; background: var(--surface); }
+  @page { size: A4; margin: 15mm; }
+}

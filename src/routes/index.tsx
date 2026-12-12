@@ -43,7 +43,7 @@ const ROLES: Role[] = [
   { id: "community", name: "صحة المجتمع", desc: "زيارات وحملات", icon: HeartHandshake, to: "/community" },
   { id: "physio", name: "العلاج الطبيعي", desc: "جلسات التأهيل", icon: Dumbbell, to: "/physio" },
   { id: "research", name: "البحث العلمي", desc: "بيانات مجهولة الهوية", icon: Microscope, to: "/research" },
-  { id: "authorities", name: "الهيئات الصحية", desc: "دليل المؤسسات والجاهزية", icon: Landmark, to: "/authorities" },
+  { id: "authorities", name: "الهيئات الصحية", desc: "إدارة المستشفيات والمراكز والبيوت الصحية", icon: Landmark, to: "/authorities" },
 ];
 
 type Method = { id: string; name: string; icon: React.ComponentType<{ className?: string }> };

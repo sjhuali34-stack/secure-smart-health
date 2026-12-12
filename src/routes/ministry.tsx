@@ -11,7 +11,7 @@ import { IraqEnvMap } from "@/components/iraq-env-map";
 import { BIRTHS, DEATH_CAUSES, TOTAL_DEATHS } from "@/lib/vital-stats";
 import { store, useStore, type EnvReport } from "@/lib/app-store";
 import { CENSUS, formatRate } from "@/lib/population";
-import { DATA, DX, PROV, filterResearch, type ResearchFilters } from "@/lib/research-data";
+import { DX, PROV, filterResearch, type ResearchFilters } from "@/lib/research-data";
 import { PopulationNote, PopulationRates } from "@/components/population-rates";
 import {
   SEED_HOTSPOTS, HAZARD_META, SEVERITY_META, hotspotsByGovernorate,
@@ -331,6 +331,24 @@ function EnvSurveillance() {
       </div>
     </div>
   );
+}
+
+function DiseaseSurveillance() {
+  const [filters, setFilters] = useState<ResearchFilters>({ province: "", diagnosis: "", gender: "", ageGroup: "", year: "2024" });
+  const rows = useMemo(() => filterResearch(filters), [filters]);
+  const diagnoses: [string, number][] = DX.map(dx => [dx, rows.filter(r => r.diagnosis === dx).length]);
+  const provinces: [string, number][] = (filters.province ? [filters.province] : PROV).map(p => [p, rows.filter(r => r.province === p).length]);
+  const field = "mt-1 w-full rounded-lg border border-border bg-background p-2 text-sm";
+  return <section>
+    <div className="mb-4 grid gap-3 sm:grid-cols-3">
+      <label className="text-xs">المحافظة<select aria-label="محافظة الترصد" className={field} value={filters.province} onChange={e => setFilters({ ...filters, province: e.target.value })}><option value="">العراق</option>{PROV.map(p => <option key={p}>{p}</option>)}</select></label>
+      <label className="text-xs">المرض<select aria-label="مرض الترصد" className={field} value={filters.diagnosis} onChange={e => setFilters({ ...filters, diagnosis: e.target.value })}><option value="">كل التشخيصات</option>{DX.map(dx => <option key={dx}>{dx}</option>)}</select></label>
+      <label className="text-xs">سنة تسجيل الحالات<select aria-label="سنة الترصد" className={field} value={filters.year} onChange={e => setFilters({ ...filters, year: e.target.value })}><option value="">كل السنوات (مجتمعة)</option>{[2022, 2023, 2024, 2025, 2026].map(y => <option key={y}>{y}</option>)}</select></label>
+    </div>
+    <PopulationNote province={filters.province} />
+    <p className="mb-4 text-sm">{rows.length} حالة مطابقة — {formatRate(rows.length, filters.province)}</p>
+    <div className="grid gap-6 lg:grid-cols-2"><section><h2 className="text-sm font-semibold">معدل التشخيصات نسبةً لسكان {filters.province || "العراق"}</h2><PopulationRates data={diagnoses.filter(([dx]) => !filters.diagnosis || dx === filters.diagnosis)} province={filters.province} /></section><section><h2 className="text-sm font-semibold">معدل التسجيل نسبةً لسكان كل محافظة</h2><PopulationRates data={provinces} byProvince /></section></div>
+  </section>;
 }
 
 function VitalStats() {

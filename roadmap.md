@@ -4,5 +4,5 @@
 
 - [x] Add user-supplied Iraqi Ministry of Health logo to clearly nonofficial draft documents.
 - [ ] Verify live AI explanation of population rates — blocked by workspace AI credits (endpoint returns 402; UI shows credit error). No retry or access-block reset performed.
-- [ ] Add Babylon PDF demo facilities without replacing local facilities; preserve supplied beds and expected occupancy.
-- [ ] Add editable daily departmental workload and hospital administrative dashboard; verify persistence and totals.
+- [x] Add Babylon PDF demo facilities without replacing local facilities; preserve supplied beds and expected occupancy.
+- [x] Add editable daily departmental workload and hospital administrative dashboard; verify persistence and totals.
